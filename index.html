@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Choques en vivo</title>
+<style>
+:root{--celeste:#00AEDA;--azul:#00708F;--tinta:#15181C;--gris:#5B6470;--borde:#D8DDE2;--niebla:#F3F5F7;--A:#D9560B;--B:#00796B}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tinta);background:#fff}
+button,input{font:inherit}
+button{min-height:46px;padding:0 18px;border:1.5px solid var(--tinta);border-radius:6px;background:#fff;color:var(--tinta);font-weight:600;cursor:pointer}
+button.p{background:var(--tinta);color:#fff}
+button:disabled{opacity:.4}
+button:focus-visible,input:focus-visible{outline:3px solid var(--celeste);outline-offset:2px}
+[hidden]{display:none!important}
+#inicio{max-width:560px;margin:0 auto;padding:28px 20px 40px}
+#inicio h1{font-size:30px;line-height:1.15;margin:0 0 6px;border-left:7px solid var(--celeste);padding-left:14px}
+#inicio p{margin:10px 0}
+.campo{display:flex;align-items:center;gap:10px;margin:22px 0 18px;padding:14px;background:var(--niebla);border-radius:6px}
+.campo label{flex:1}
+.campo input{width:92px;height:44px;text-align:right;padding:0 10px;border:1.5px solid var(--gris);border-radius:6px;background:#fff}
+.ops{display:grid;gap:10px}
+#inicio ol{padding-left:22px;margin:22px 0 0}#inicio li{margin:7px 0}
+#error{color:#A8200D;font-weight:600}
+.nota{color:var(--gris);font-size:14px}
+#vivo{position:fixed;inset:0;background:#0C0E10;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#escena{flex:1;min-height:0;position:relative}
+#lienzo{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#aviso{position:absolute;top:10px;left:50%;transform:translateX(-50%);max-width:92%;background:#fff;color:var(--tinta);padding:7px 14px;border-radius:6px;font-weight:600;font-size:15px;text-align:center}
+#tira{height:26%;min-height:88px;width:100%;background:#fff;display:block}
+.barra{display:flex;gap:10px;align-items:center;padding:8px 12px;background:#fff;border-top:1px solid var(--borde)}
+.barra .e{flex:1;color:var(--gris);font-size:14px;font-variant-numeric:tabular-nums}
+#grabar.on{background:#B3261E;border-color:#B3261E;color:#fff}
+#res{max-width:900px;margin:0 auto;padding:16px 16px 40px}
+#res h2{margin:0 0 4px;font-size:22px}
+#graf{width:100%;height:min(52vh,380px);display:block;touch-action:none;border:1px solid var(--borde);border-radius:6px;margin:10px 0}
+#ajuste{display:flex;flex-wrap:wrap;gap:6px 26px;margin:8px 0 14px;font-size:18px;font-variant-numeric:tabular-nums}
+.cA{color:var(--A);font-weight:700}.cB{color:var(--B);font-weight:700}
+.fila{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.tabla{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--borde);white-space:nowrap}th{font-size:14px;color:var(--gris)}
+th:first-child,td:first-child{text-align:left}
+@media (orientation:landscape) and (max-height:520px){
+ #tira{position:absolute;left:0;bottom:62px;height:30%;width:42%;opacity:.9}
+ #vivo{position:fixed}
+}
+</style>
+</head>
+<body>
+<main id="inicio">
+  <h1>Choques en vivo</h1>
+  <p>Mide la posición y la velocidad de dos carros con la cámara del teléfono.</p>
+  <div class="campo"><label for="D">Distancia entre los marcadores 1 y 2, de centro a centro (cm)</label><input id="D" inputmode="decimal" value="100"></div>
+  <p id="error" role="alert" hidden></p>
+  <div class="ops">
+    <button class="p" id="bCam">Usar la cámara</button>
+    <button id="bVid">Analizar un vídeo grabado</button>
+    <button id="bDemo">Ver una demostración</button>
+    <input type="file" id="arch" accept="video/*" hidden>
+  </div>
+  <ol>
+    <li>Pegar los marcadores 1 y 2 en los extremos del riel, y A y B en el costado de cada carro. Los cuatro, en el mismo plano.</li>
+    <li>Poner el teléfono horizontal en un trípode, de frente al riel y a la altura de los marcadores.</li>
+    <li>Iluminar bien: con poca luz la imagen sale movida.</li>
+  </ol>
+  <p class="nota">El vídeo se procesa en este teléfono. No se guarda ni se envía.</p>
+</main>
+
+<section id="vivo" hidden>
+  <div id="escena"><canvas id="lienzo"></canvas><div id="aviso" role="status" hidden></div></div>
+  <canvas id="tira"></canvas>
+  <div class="barra"><button id="salir">Salir</button><span class="e" id="estado"></span><button class="p" id="grabar" disabled>Medir</button></div>
+</section>
+
+<section id="res" hidden>
+  <h2>Posición en función del tiempo</h2>
+  <p class="nota">Arrastrar los dos bordes para elegir un tramo. La velocidad es la pendiente de la recta en ese tramo.</p>
+  <canvas id="graf"></canvas>
+  <div id="ajuste" aria-live="polite"></div>
+  <div class="fila"><button class="p" id="guardar">Guardar este tramo</button><button id="csv">Descargar datos (CSV)</button><button id="otra">Medir de nuevo</button></div>
+  <div class="tabla"><table id="tabla" hidden><thead><tr><th>Tramo</th><th>Carro</th><th>Desde (s)</th><th>Hasta (s)</th><th>v (cm/s)</th><th>Error (cm/s)</th><th>Puntos</th></tr></thead><tbody></tbody></table></div>
+</section>
+<video id="video" playsinline muted hidden></video>
+
+<script src="detector.js"></script><script src="medida.js"></script><script src="demo.js"></script>
+<script>
+'use strict';
+const $=i=>document.getElementById(i),COL={A:'#D9560B',B:'#00796B'},CLARO={A:'#FF8A3D',B:'#3DE0C8'};
+const nf=(x,d)=>(Math.abs(x)<.5*10**-d?0:x).toFixed(d).replace('.',',').replace('-','−');
+const video=$('video'),lz=$('lienzo'),cx=lz.getContext('2d',{willReadFrequently:true}),ANCHO=1280;
+let dtMin=1,modo=null,riel,gris,hist={A:[],B:[]},grab=null,datos=null,tramos=[],flujo=null,vivo=0,t0=null,tAnt=-1,cps=0,msProc=0,reloj=null,tiempoEs=null,bloqueo=null;
+const D=()=>parseFloat($('D').value.replace(',','.'));
+
+function ver(s){for(const i of['inicio','vivo','res'])$(i).hidden=i!==s;}
+function fallo(m){$('error').textContent=m;$('error').hidden=!m;}
+function empezar(m){
+  if(!(D()>5)){fallo('Escribir la distancia entre los marcadores 1 y 2, en centímetros.');return false}
+  fallo('');modo=m;riel=new Medida.Riel(D());hist={A:[],B:[]};grab=null;t0=null;tAnt=-1;cps=0;tiempoEs=null;vivo++;
+  $('grabar').textContent='Medir';$('grabar').classList.remove('on');$('grabar').disabled=true;ver('vivo');return true}
+
+$('bCam').onclick=async()=>{
+  if(!empezar('camara'))return;const yo=vivo;
+  try{
+    if(!navigator.mediaDevices)throw{name:'https'};
+    flujo=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60}}});
+    if(yo!==vivo){flujo.getTracks().forEach(t=>t.stop());return}
+    video.srcObject=flujo;await video.play();
+    try{bloqueo=await navigator.wakeLock.request('screen')}catch(e){}
+    ciclo(yo);
+  }catch(e){parar();ver('inicio');
+    fallo(e.name==='https'?'La cámara solo funciona si la página se abre con https.':e.name==='NotAllowedError'?'El navegador no tiene permiso para usar la cámara. Activarlo en los ajustes del sitio y volver a intentar.':e.name==='NotFoundError'?'No se encontró una cámara en este equipo.':'No se pudo abrir la cámara. Cerrar otras aplicaciones que la usen y volver a intentar.')}
+};
+$('bVid').onclick=()=>$('arch').click();
+$('arch').onchange=()=>{const f=$('arch').files[0];$('arch').value='';if(f)abrirVideo(URL.createObjectURL(f))};
+async function abrirVideo(url){
+  if(!empezar('video'))return;const yo=vivo;video.srcObject=null;video.src=url;video.playbackRate=.5;dtMin=1;
+  video.onended=()=>{if(yo===vivo&&modo==='video')terminar()};
+  try{ciclo(yo);grab=[];$('grabar').disabled=false;$('grabar').textContent='Terminar';await video.play()}
+  catch(e){parar();ver('inicio');fallo('No se pudo leer este vídeo. Probar con un archivo MP4.')}
+}
+$('bDemo').onclick=()=>{if(!empezar('demo'))return;const yo=vivo,c=Demo.crear(D()),ini=performance.now();
+  const paso=()=>{if(yo!==vivo)return;const t=(performance.now()-ini)/1000;c.dibujar(t%c.T);cuadro(c.lienzo,c.lienzo.width,c.lienzo.height,t);reloj=requestAnimationFrame(paso)};paso()};
+
+function ciclo(yo){
+  const f=(ahora,m)=>{
+    if(yo!==vivo)return;
+    if(video.videoWidth){
+      if(modo==='video')tiempoEs='mediaTime';else if(!tiempoEs)tiempoEs=m&&m.captureTime?'captureTime':'ahora';
+      const t=tiempoEs==='mediaTime'?(m?m.mediaTime:video.currentTime):tiempoEs==='captureTime'?(m.captureTime||ahora)/1000:ahora/1000;
+      cuadro(video,video.videoWidth,video.videoHeight,t);
+    }
+    pedir();
+  };
+  const pedir=()=>video.requestVideoFrameCallback?video.requestVideoFrameCallback(f):requestAnimationFrame(t=>f(t,null));
+  pedir();
+}
+
+function cuadro(src,sw,sh,t){
+  if(t0===null)t0=t;t-=t0;if(t<=tAnt)return;
+  if(modo==='video'&&tAnt>=0){dtMin=Math.min(dtMin,t-tAnt);if(t-tAnt>1.6*dtMin)video.playbackRate=Math.max(.1,video.playbackRate*.7)} // más lento si se salta cuadros
+  if(tAnt>=0)cps=cps?cps*.93+.07/(t-tAnt):1/(t-tAnt);
+  if(t-tAnt>1.5&&tAnt>=0)hist={A:[],B:[]};tAnt=t;
+  const e=Math.min(1,ANCHO/Math.max(sw,sh)),w=Math.round(sw*e),h=Math.round(sh*e);
+  if(lz.width!==w||lz.height!==h){lz.width=w;lz.height=h;gris=new Uint8Array(w*h);riel.reiniciar()}
+  const ini=performance.now();
+  cx.drawImage(src,0,0,w,h);const p=cx.getImageData(0,0,w,h).data;
+  for(let i=0,k=0;k<gris.length;i+=4,k++)gris[k]=(p[i]*77+p[i+1]*150+p[i+2]*29)>>8;
+  const ms=Detector.detectar(gris,w,h);riel.agregar(ms);
+  const pos={A:null,B:null};
+  for(const c of['A','B']){const m=ms.find(q=>q.id===c);
+    if(m&&riel.listo){pos[c]=riel.x(m);hist[c].push({t,x:pos[c]});}
+    while(hist[c].length&&hist[c][0].t<t-8)hist[c].shift()}
+  if(grab){const crudo=c=>{const m=ms.find(q=>q.id===c);return m?{x:m.x,y:m.y}:null};grab.push({t,A:pos.A,B:pos.B,a:crudo('A'),b:crudo('B')});if(riel.movida)grab.movida=true}
+  msProc=msProc*.9+.1*(performance.now()-ini);
+  pintar(ms,t,w);avisar(ms);tira(t);
+}
+function velocidad(c,t){let h=hist[c].filter(q=>q.t>t-.25);if(h.length<4)h=hist[c].slice(-4).filter(q=>q.t>t-.6);return h.length>=4&&t-h[h.length-1].t<.2?Medida.recta(h):null}
+
+function pintar(ms,t,w){
+  const k=w/1280,g=cx;g.lineJoin='round';g.lineCap='round';
+  if(riel.listo){ // eje sobre el riel
+    const a=riel.punto(0),b=riel.punto(riel.D),L=Math.hypot(b.x-a.x,b.y-a.y),nx=-(b.y-a.y)/L,ny=(b.x-a.x)/L,s=ny>=0?1:-1;
+    const lado=ms.length?ms[0].lado:40*k,off=lado*1.15*s,q=x=>{const p=riel.punto(x);return{x:p.x+nx*off,y:p.y+ny*off}};
+    const p0=q(0),p1=q(riel.D);
+    trazo(g,()=>{g.moveTo(p0.x,p0.y);g.lineTo(p1.x,p1.y)},'#fff',3*k);
+    const paso=riel.D>150?20:riel.D>=60?10:5;
+    for(let x=0;x<=riel.D+1e-6;x+=paso){const p=q(x),l=(x%(paso*5)===0?16:9)*k*s;trazo(g,()=>{g.moveTo(p.x,p.y);g.lineTo(p.x+nx*l,p.y+ny*l)},'#fff',3*k);
+      if(x%(paso*2)===0)texto(g,String(x),p.x+nx*34*k*s,p.y+ny*34*k*s,20*k,'#fff')}
+    const pf=q(riel.D);texto(g,'x (cm)',pf.x,pf.y+66*k*s,20*k,'#fff');
+  }
+  for(const m of ms){const c=CLARO[m.id]||'#5CD6F5';
+    trazo(g,()=>{m.esquinas.forEach((e,i)=>i?g.lineTo(e.x,e.y):g.moveTo(e.x,e.y));g.closePath()},c,4*k);
+    if(!CLARO[m.id]){texto(g,m.id,m.x,m.y-m.lado*1.05,24*k,c);continue}
+    if(!riel.listo)continue;
+    const v=velocidad(m.id,t),x=riel.x(m),y=m.y-m.lado*1.15;
+    texto(g,m.id+(v?'  v = '+nf(v.v,1)+' cm/s':''),m.x,y-34*k,30*k,c);
+    if(v&&Math.abs(v.v)>1.5){const o=riel.punto(x),f=riel.punto(x+v.v*.5),dx=f.x-o.x,dy=f.y-o.y,l=Math.hypot(dx,dy),ux=dx/l,uy=dy/l,X=m.x+dx,Y=y+dy,r=Math.min(16*k,l*.6);
+      trazo(g,()=>{g.moveTo(m.x,y);g.lineTo(X,Y);g.moveTo(X-ux*r-uy*r*.7,Y-uy*r+ux*r*.7);g.lineTo(X,Y);g.lineTo(X-ux*r+uy*r*.7,Y-uy*r-ux*r*.7)},c,6*k)}
+  }
+}
+function trazo(g,f,c,a){g.beginPath();f();g.strokeStyle='rgba(0,0,0,.65)';g.lineWidth=a*2;g.stroke();g.strokeStyle=c;g.lineWidth=a;g.stroke()}
+function texto(g,s,x,y,z,c){g.font='700 '+z+'px system-ui,"Segoe UI",Roboto,sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=z*.28;g.strokeStyle='rgba(0,0,0,.75)';
+  const m=g.measureText(s).width/2;x=Math.max(m+6,Math.min(g.canvas.width-m-6,x));g.strokeText(s,x,y);g.fillStyle=c;g.fillText(s,x,y)}
+
+let ultAv=0;
+function avisar(ms){
+  const hay=i=>ms.some(m=>m.id===i),falta=['1','2'].filter(i=>!hay(i)&&!(riel.h[i].length>4));let a='';
+  if(falta.length)a='Falta ver '+(falta.length>1?'los marcadores 1 y 2':'el marcador '+falta[0]);
+  else if(riel.movida)a='La cámara se movió';
+  else if(!hist.A.length&&!hist.B.length)a='Falta ver los carros A y B';
+  const n=performance.now();if(a)ultAv=n;if(a||n-ultAv>700){$('aviso').textContent=a;$('aviso').hidden=!a}
+  if(modo!=='video')$('grabar').disabled=!riel.listo&&!grab;
+  $('estado').textContent=(grab?nf(tAnt-(grab[0]?grab[0].t:tAnt),1)+' s · ':'')+Math.round(cps)+' cuadros/s';
+}
+function lienzoHD(c){const r=c.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1),w=Math.round(r.width*d),h=Math.round(r.height*d);if(c.width!==w||c.height!==h){c.width=w;c.height=h}const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,r.width,r.height);return[g,r.width,r.height]}
+function ejes(g,W,H,t1,t2,y1,y2,M){
+  const X=t=>M.l+(t-t1)/(t2-t1)*(W-M.l-M.r),Y=x=>H-M.b-(x-y1)/(y2-y1)*(H-M.t-M.b);
+  g.font='12px system-ui,"Segoe UI",sans-serif';g.fillStyle='#5B6470';g.strokeStyle='#E3E7EB';g.lineWidth=1;
+  const paso=(d,n)=>{const p=10**Math.floor(Math.log10(d/n));for(const m of[1,2,5,10])if(d/(p*m)<=n)return p*m};
+  const py=paso(y2-y1,Math.max(5,H/55)),px=paso(t2-t1,Math.max(3,W/90)),dx=px<1?(px<.1?2:1):0,dy=py<1?1:0;
+  g.textAlign='right';g.textBaseline='middle';for(let y=Math.ceil(y1/py)*py;y<=y2;y+=py){g.beginPath();g.moveTo(M.l,Y(y));g.lineTo(W-M.r,Y(y));g.stroke();g.fillText(nf(y,dy),M.l-6,Y(y))}
+  g.textAlign='center';g.textBaseline='top';for(let t=Math.ceil(t1/px-1e-9)*px;t<=t2+1e-9;t+=px)g.fillText(nf(t,dx),X(t),H-M.b+5);
+  return[X,Y]}
+function puntos(g,P,X,Y,c,r){g.fillStyle=c;for(const p of P){g.beginPath();g.arc(X(p.t),Y(p.x),r,0,7);g.fill()}}
+function tira(t){const[g,W,H]=lienzoHD($('tira'));if(W<10)return;const a=Math.max(0,t-8);
+  const[X,Y]=ejes(g,W,H,a,a+8,-5,riel.D+5,{l:40,r:12,t:18,b:22});
+  g.textAlign='left';g.textBaseline='top';g.fillText('x (cm)',4,2);g.textAlign='right';g.fillText('t (s)',W-4,2);
+  for(const c of['A','B'])puntos(g,hist[c],X,Y,COL[c],2)}
+
+$('grabar').onclick=()=>{if(!grab){grab=[];$('grabar').textContent='Terminar';$('grabar').classList.add('on')}else terminar()};
+$('salir').onclick=()=>{parar();ver('inicio')};
+function parar(){vivo++;cancelAnimationFrame(reloj);video.pause();if(flujo){flujo.getTracks().forEach(t=>t.stop());flujo=null}video.srcObject=null;if(bloqueo){bloqueo.release().catch(()=>{});bloqueo=null}}
+
+let sel=[0,1],arr=-1,X_,lim;
+function terminar(){
+  const g=grab;parar();
+  // con el riel ya promediado se recalculan todas las posiciones, incluidas las del comienzo
+  if(g&&riel.listo&&!g.movida)for(const p of g){p.A=p.a?riel.x(p.a):null;p.B=p.b?riel.x(p.b):null}
+  if(!g||['A','B'].every(c=>g.filter(p=>p[c]!=null).length<4)){ver('inicio');fallo('No alcanzó a medir: los marcadores no se vieron durante el tiempo suficiente.');return}
+  const z=g[0].t;datos=g.map(p=>({t:p.t-z,A:p.A,B:p.B}));datos.movida=g.movida;const T=datos[datos.length-1].t;sel=[T*.05,T*.3];tramos=[];tablaHTML();ver('res');grafico();
+}
+const serie=c=>datos.filter(p=>p[c]!=null).map(p=>({t:p.t,x:p[c]}));
+const enTramo=c=>Medida.recta(serie(c).filter(p=>p.t>=sel[0]&&p.t<=sel[1]));
+function grafico(){
+  if($('res').hidden||!datos)return;const[g,W,H]=lienzoHD($('graf')),T=datos[datos.length-1].t,M={l:46,r:14,t:26,b:26};
+  const xs=[...serie('A'),...serie('B')].map(p=>p.x),a=Math.min(...xs),b=Math.max(...xs),m=Math.max(2,(b-a)*.06);
+  const[X,Y]=ejes(g,W,H,0,T,a-m,b+m,M);X_=X;lim=[M.l,W-M.r,T];
+  g.fillStyle='rgba(0,174,218,.13)';g.fillRect(X(sel[0]),M.t,X(sel[1])-X(sel[0]),H-M.t-M.b);
+  g.fillStyle='#5B6470';g.textAlign='left';g.textBaseline='top';g.fillText('x (cm)',6,6);g.textAlign='right';g.fillText('t (s)',W-6,6);
+  let s='';
+  for(const c of['A','B']){puntos(g,serie(c),X,Y,COL[c],2.6);const r=enTramo(c);
+    if(r){g.beginPath();g.strokeStyle=COL[c];g.lineWidth=2;const e=(sel[1]-sel[0])*.12;for(const[i,t]of[sel[0]-e,sel[1]+e].entries())g[i?'lineTo':'moveTo'](X(t),Y(r.x0+r.v*t));g.stroke()}
+    s+=`<span><span class="c${c}">${c}</span>  ${r?'v = '+nf(r.v,2)+' ± '+nf(r.ev,2)+' cm/s':'sin puntos en el tramo'}</span>`}
+  g.fillStyle='#00708F';for(const t of sel){g.fillRect(X(t)-1.5,M.t,3,H-M.t-M.b);g.beginPath();g.arc(X(t),H-M.b-16,11,0,7);g.fill()}
+  $('ajuste').innerHTML=s+(datos.movida?'<span style="color:#A8200D">La cámara se movió durante la medición: conviene repetirla.</span>':'');
+}
+const gr=$('graf'),tDe=e=>{const r=gr.getBoundingClientRect(),[l,d,T]=lim;return Math.max(0,Math.min(T,(e.clientX-r.left-l)/(d-l)*T))};
+gr.onpointerdown=e=>{const t=tDe(e);arr=Math.abs(t-sel[0])<Math.abs(t-sel[1])?0:1;gr.setPointerCapture(e.pointerId);sel[arr]=t;sel=arr?[Math.min(sel[0],t),t]:[t,Math.max(sel[1],t)];grafico()};
+gr.onpointermove=e=>{if(arr<0)return;const t=tDe(e);sel[arr]=arr?Math.max(t,sel[0]):Math.min(t,sel[1]);grafico()};
+gr.onpointerup=gr.onpointercancel=()=>arr=-1;
+addEventListener('resize',grafico);
+
+$('guardar').onclick=()=>{const n=(tramos.length?tramos[tramos.length-1].n:0)+1;for(const c of['A','B']){const r=enTramo(c);if(r)tramos.push({n,c,a:sel[0],b:sel[1],v:r.v,e:r.ev,p:r.n})}tablaHTML()};
+function tablaHTML(){$('tabla').hidden=!tramos.length;$('tabla').tBodies[0].innerHTML=tramos.map(q=>`<tr><td>${q.n}</td><td class="c${q.c}">${q.c}</td><td>${nf(q.a,2)}</td><td>${nf(q.b,2)}</td><td>${nf(q.v,2)}</td><td>${nf(q.e,2)}</td><td>${q.p}</td></tr>`).join('')}
+function textoCSV(){const f=(x,d)=>x==null?'':x.toFixed(d).replace('.',',');
+  let s='t (s);x_A (cm);x_B (cm)\r\n'+datos.map(p=>[f(p.t,4),f(p.A,3),f(p.B,3)].join(';')).join('\r\n')+'\r\n';
+  if(tramos.length)s+='\r\ntramo;carro;desde (s);hasta (s);v (cm/s);error (cm/s);puntos\r\n'+tramos.map(q=>[q.n,q.c,f(q.a,3),f(q.b,3),f(q.v,3),f(q.e,3),q.p].join(';')).join('\r\n')+'\r\n';return s}
+$('csv').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+textoCSV()],{type:'text/csv'}));a.download='choque.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4e3)};
+$('otra').onclick=()=>{const m=modo;if(m==='camara')$('bCam').click();else if(m==='demo')$('bDemo').click();else ver('inicio')};
+</script>
+</body>
+</html>
